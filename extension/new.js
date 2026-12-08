@@ -1,11 +1,11 @@
 import {$,get,save,theme,logo,esc,web,yt} from './lib.mjs'
-const p=await get(),side=document.querySelector('aside'),arc=$('arc'),v=$('wall')
+import {setupEdge} from './edge.mjs'
+const p=await get(),side=document.querySelector('aside'),v=$('wall')
 theme(p.theme)
-function closeArc(){
- arc.hidden=true
- arc.inert=true
- $('edge').setAttribute('aria-expanded','false')
-}
+const closeArc=await setupEdge(document,()=>{
+ settings()
+ $('sites').scrollIntoView()
+})
 function settings(){
  closeArc()
  globalThis.dismiss?.()
@@ -33,10 +33,12 @@ chrome.runtime.onMessage.addListener((msg,s,respond)=>{
  respond(true)
 })
 onkeydown=e=>{
- if(e.altKey&&e.code==='KeyM'){e.preventDefault();menu()}
+ if(e.altKey&&!e.ctrlKey&&!e.shiftKey&&!e.metaKey&&e.code==='KeyM'){
+  e.preventDefault()
+  if(!e.repeat)menu()
+ }
  if(e.key==='Escape'){
   if(!side.hidden)settings()
-  else if(!arc.hidden){closeArc();$('edge').focus()}
  }
 }
 $('search').onsubmit=e=>{
@@ -45,11 +47,7 @@ $('search').onsubmit=e=>{
  if(q)location.href=web(q)||'https://www.google.com/search?q='+encodeURIComponent(q)
 }
 function render(){
- const chosen=p.sites.filter(s=>s.on).slice(0,5)
- arc.innerHTML=chosen.map((s,i)=>{
-  const a=chosen.length===1?0:(i/(chosen.length-1)-.5)*2.62
-  return '<a target="_blank" rel="noopener" href="'+esc(s.url)+'" title="'+esc(s.name)+'" aria-label="'+esc(s.name)+'" style="right:'+Math.round(121*Math.cos(a)+3)+'px;top:'+Math.round(121*Math.sin(a)+125)+'px;--shortcut-delay:'+i*24+'ms">'+logo(s)+'</a>'
- }).join('')
+ const chosen=p.sites.filter(site=>site.on)
  $('sites').innerHTML=p.sites.map((s,i)=>'<div class="row item"><input type="checkbox" aria-label="'+esc(s.name)+'" '+(s.on?'checked':chosen.length>=5?'disabled':'')+'>'+logo(s)+'<span>'+esc(s.name)+'</span><button aria-label="위로" '+(!i?'disabled':'')+'>↑</button><button aria-label="아래로" '+(i===p.sites.length-1?'disabled':'')+'>↓</button></div>').join('')
  ;[...$('sites').children].forEach((row,i)=>{
   row.firstChild.onchange=e=>{p.sites[i].on=e.target.checked;save({sites:p.sites})}
@@ -61,21 +59,6 @@ function render(){
  })
 }
 render()
-$('edge').onclick=()=>{
- if(!arc.children.length){settings();$('sites').scrollIntoView();return}
- if(!arc.hidden)return closeArc()
- arc.hidden=false
- arc.inert=false
- $('edge').setAttribute('aria-expanded','true')
- arc.firstChild.focus()
-}
-arc.onkeydown=e=>{
- if(!e.key.startsWith('Arrow'))return
- e.preventDefault()
- const items=[...arc.children],d=['ArrowUp','ArrowLeft'].includes(e.key)?-1:1
- items[(items.indexOf(e.target)+d+items.length)%items.length].focus()
-}
-document.addEventListener('pointerdown',e=>{if(!arc.contains(e.target)&&e.target!==$('edge'))closeArc()})
 chrome.storage.onChanged.addListener((c,area)=>{
  if(area!=='local')return
  if(c.sites){p.sites=c.sites.newValue;render()}
@@ -94,6 +77,10 @@ $('video').onsubmit=e=>{
  if(id)menu(id)
  else alert('YouTube 영상 주소를 확인하세요.')
 }
+const account=$('account')
+for(let i=0;i<10;i++)account.add(new Option(i===0?'첫 번째 (기본)':(i+1)+'번째',String(i)))
+account.value=String((await chrome.storage.local.get({mailAccount:0})).mailAccount)
+account.onchange=()=>save({mailAccount:Number(account.value)})
 $('keys').onsubmit=async e=>{
  e.preventDefault()
  const key=$('api').value.trim()

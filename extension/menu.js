@@ -1,4 +1,5 @@
 import {$,esc,get,save,logo,web,yt,theme,compose} from './lib.mjs'
+import {readFeed,searchVideos} from './services.mjs'
 const ticket=location.hash.slice(1),session=chrome.storage.session
 if(top!==self&&location.ancestorOrigins[0]!==location.origin){
  if(!/^[a-f0-9-]{36}$/.test(ticket))throw Error('직접 접근할 수 없습니다.')
@@ -7,10 +8,21 @@ if(top!==self&&location.ancestorOrigins[0]!==location.origin){
  await session.remove(ticket)
 }
 const prefs=await get(),sites=prefs.sites
+const popupTab=new URLSearchParams(location.search).get('popup')
+if(top===self && popupTab){
+ document.body.classList.add('toolbar-popup')
+ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if(message.toggle!==Number(popupTab))return
+  reply(true)
+  window.close()
+ })
+}
 theme(prefs.theme)
 chrome.storage.onChanged.addListener(c=>{if(c.theme)theme(c.theme.newValue)})
 document.querySelector('main').hidden=false
-const view=$('view'),openTab=url=>chrome.tabs.create({url}),gmail='https://mail.google.com/mail/'
+const view=$('view'),openTab=url=>chrome.tabs.create({url})
+const {mailAccount}=await chrome.storage.local.get({mailAccount:0})
+const gmail='https://mail.google.com/mail/u/'+mailAccount+'/'
 let page=0,query='',results=[],draft=(await session.get('draft')).draft||{to:'',subject:'',body:''}
 function show(tab,height,html){
  page++
@@ -21,7 +33,12 @@ function show(tab,height,html){
  if(top!==self)parent.postMessage(height,'*')
 }
 $('close').onclick=()=>top===self?window.close():parent.postMessage('close','*')
-onkeydown=e=>{if(e.key==='Escape')$('close').click()}
+onkeydown=e=>{
+ const toggle=e.altKey&&!e.ctrlKey&&!e.shiftKey&&!e.metaKey&&e.code==='KeyM'
+ if(e.key!=='Escape'&&!toggle)return
+ e.preventDefault()
+ if(!e.repeat)$('close').click()
+}
 function home(){
  show('home',210,'<div class="row"><b>고정 사이트</b><button id="edit">편집</button></div><div class="grid">'+sites.map(s=>'<button>'+logo(s)+esc(s.name)+'</button>').join('')+'</div>')
  view.querySelectorAll('.grid button').forEach((b,i)=>b.onclick=()=>openTab(sites[i].url))
@@ -48,13 +65,13 @@ function write(){
  $('list').onclick=()=>mail()
  $('clear').onclick=()=>{if(confirm('초안을 지울까요?')){draft={to:'',subject:'',body:''};session.remove('draft');write()}}
  $('continue').onclick=async()=>{
-  try{await openTab(compose(draft))}catch{alert('작성창을 열 수 없습니다. 초안은 유지됩니다.')}
+  try{await openTab(compose(draft,mailAccount))}catch{alert('작성창을 열 수 없습니다. 초안은 유지됩니다.')}
  }
 }
 const sample=[['디자인 팀','내일 회의 자료','10:24'],['여행 노트','이번 주 산책 코스','09:31'],['Chust','빠른 메뉴 시작하기','어제']]
 async function inbox(interactive){
  if(prefs.demo)return sample
- if(!chrome.runtime.getManifest().oauth2)throw Error('실제 연결은 README의 OAuth 설정이 필요합니다.')
+ if(!chrome.runtime.getManifest().oauth2)return readFeed(mailAccount)
  const {token}=await chrome.identity.getAuthToken({interactive})
  async function api(path){
   const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token}})
@@ -73,18 +90,22 @@ async function mail(interactive=false){
  show('mail',245,'<div class="row"><b>Gmail</b><button id="write">새 메일</button></div><p id="state">받은편지함 확인 중…</p><button id="connect" class="blue">계정 연결</button> <button id="external">Gmail 열기 ↗</button>')
  const id=page
  $('write').onclick=write
+ if(!chrome.runtime.getManifest().oauth2)$('connect').textContent='다시 확인'
  $('connect').onclick=()=>mail(true)
  $('external').onclick=()=>openTab(gmail)
  let rows
  try{rows=await inbox(interactive)}catch{
-  if(id===page)$('state').textContent=chrome.runtime.getManifest().oauth2?'연결되지 않았습니다. 계정 및 권한을 확인하세요.':'README에서 OAuth를 설정하거나 Alt + C에서 체험 모드를 켜세요.'
+  if(id===page)$('state').textContent=chrome.runtime.getManifest().oauth2?'연결되지 않았습니다. 계정 및 권한을 확인하세요.':'메일을 읽을 수 없습니다. Gmail에 로그인한 뒤 다시 확인하세요. 계정에 따라 OAuth 연결이 필요합니다.'
   return
  }
  if(id!==page)return
  show('mail',310,'<div class="row"><b>안 읽은 메일 '+(prefs.demo?'· 체험':'')+'</b><button class="blue" id="write">새 메일</button></div><input id="filter" placeholder="보낸 사람 또는 제목 검색">'+rows.map(([a,b,c])=>'<button class="letter"><b>'+esc(a)+'</b><span>'+esc(b)+'</span><small>'+esc(c)+'</small></button>').join('')+'<p id="none">표시할 메일이 없습니다.</p>')
  $('write').onclick=write
  const letters=[...view.querySelectorAll('.letter')]
- letters.forEach((el,i)=>el.onclick=()=>rows[i][3]?openTab(gmail+'#inbox/'+rows[i][3]):alert(rows[i][1]+' · 예시 메일입니다.'))
+ letters.forEach((el,i)=>el.onclick=()=>{
+  if(prefs.demo)return alert(rows[i][1]+' · 예시 메일입니다.')
+  openTab(gmail+'#inbox'+(rows[i][3]?'/'+rows[i][3]:''))
+ })
  $('filter').oninput=()=>{
   letters.forEach(el=>el.hidden=!el.textContent.toLowerCase().includes($('filter').value.toLowerCase()))
   $('none').hidden=letters.some(el=>!el.hidden)
@@ -92,7 +113,7 @@ async function mail(interactive=false){
  $('filter').oninput()
 }
 function tube(message='검색어 또는 YouTube 링크를 입력하세요.'){
- show('tube',295,'<form class="row"><input id="q" required placeholder="YouTube 검색 또는 링크"><button id="find" class="blue">검색</button></form><p id="status"></p><div id="results"></div><button id="outside">YouTube에서 열기 ↗</button>')
+ show('tube',295,'<form class="row"><input id="q" placeholder="YouTube 검색 또는 링크"><button id="find" class="blue">검색</button></form><p id="status"></p><div id="results"></div><button id="outside">YouTube에서 열기 ↗</button>')
  $('q').value=query
  $('q').focus()
  $('outside').onclick=()=>openTab('https://www.youtube.com/results?search_query='+encodeURIComponent($('q').value))
@@ -101,11 +122,13 @@ function tube(message='검색어 또는 YouTube 링크를 입력하세요.'){
  view.querySelectorAll('.result').forEach((el,i)=>el.onclick=()=>watch(results[i]))
  view.querySelector('form').onsubmit=async e=>{
   e.preventDefault()
-  query=$('q').value.trim()
+  const term=$('q').value.trim()
+  if(!term)return
+  query=term
   const video=yt(query)
   if(video)return watch({id:video,title:'YouTube'})
   results=[]
-  if(!query||/^https?:/i.test(query))return tube('영상 링크를 확인하세요.')
+  if(/^https?:/i.test(query))return tube('영상 링크를 확인하세요.')
   if(prefs.demo){results=[{demo:true,title:query+' · 미리보기'}];return tube()}
   const id=page
   $('status').textContent='검색 중…'
@@ -113,15 +136,11 @@ function tube(message='검색어 또는 YouTube 링크를 입력하세요.'){
   try{
    const {apiKey}=await session.get('apiKey')
    if(id!==page)return
-   if(!apiKey)return tube('Alt + C에서 검색 키를 입력하세요. 영상 링크는 키 없이 열 수 있습니다.')
-   const params=new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',q:query,maxResults:8})
-   const r=await fetch('https://www.googleapis.com/youtube/v3/search?'+params,{headers:{'X-Goog-Api-Key':apiKey}})
-   if(!r.ok)throw Error()
-   const data=await r.json()
+   const videos=await searchVideos(query,apiKey)
    if(id!==page)return
-   results=data.items.map(x=>({id:x.id.videoId,title:x.snippet.title})).filter(x=>/^[\w-]{11}$/.test(x.id))
+   results=videos
    tube('검색 결과가 없습니다.')
-  }catch{if(id===page)tube('검색 실패 · 키와 할당량을 확인하세요.')}
+  }catch{if(id===page)tube('검색 결과를 불러올 수 없습니다. YouTube에서 직접 열어 보세요.')}
  }
 }
 function watch(r){

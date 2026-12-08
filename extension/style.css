@@ -24,6 +24,9 @@ header strong{font-size:18px;letter-spacing:-.7px;color:var(--blue);margin-right
 header button{background:transparent;font-size:13px;padding:7px 10px}
 #close,#exit{font-size:22px;line-height:1;margin-left:auto}
 .menu{overflow:hidden}
+.toolbar-popup{width:520px}
+.toolbar-popup main{max-height:none;border-radius:0;border:0}
+#account{width:55%}
 main,aside{background:var(--bg)}
 main{width:min(520px,100%);height:210px;max-height:100vh;margin:auto;border-radius:20px;overflow:hidden;border:1px solid var(--outline);display:flex;flex-direction:column}
 .menu header{
@@ -45,8 +48,8 @@ section button{font-size:13px;padding:7px 11px}
 i{display:inline-grid;place-items:center;background:white;width:34px;height:34px;border-radius:11px;flex:none;font-style:normal;color:#2859d8}
 i>*{width:24px;height:24px}
 .grid i{display:grid;margin:0 auto 5px;width:42px;height:42px;border:1px solid #e8ebf2;border-radius:14px}
-.grid i,#arc i{transition:scale 175ms var(--motion-out),translate 175ms var(--motion-out),box-shadow 175ms}
-.grid button:is(:hover,:focus-visible) i,#arc a:is(:hover,:focus-visible) i{
+.grid i{transition:scale 175ms var(--motion-out),translate 175ms var(--motion-out),box-shadow 175ms}
+.grid button:is(:hover,:focus-visible) i{
  scale:1.12;
  translate:0 -2px;
  box-shadow:0 4px 11px #183c9130;
@@ -76,22 +79,8 @@ section:has(#screen){padding:8px 19px}
 #search svg{width:23px;color:var(--muted)}
 #search input,#search button{background:transparent;border:0;font-size:16px;padding:12px}
 #search button{color:var(--blue);font-size:20px}
-#search:focus-within{box-shadow:0 0 0 3px var(--outline),0 10px 40px #0e193b40}
-#edge{position:absolute;right:0;top:calc(50% - 31px);border:1px solid #a8c0ff85;border-right:0;border-radius:32px 0 0 32px;background:#365fe6;color:white;height:62px;font-size:22px;z-index:2;box-shadow:0 4px 20px #081e6660}
-#edge:is(:hover,[aria-expanded=true]){background:#2149c2}
-#arc{
- display:block;position:absolute;right:0;top:calc(50% - 150px);width:177px;height:300px;
- background:radial-gradient(ellipse at right,#426ae75c 0%,#192c6080 50%,#101c37a3 100%);
- border:1px solid #bcd1ff50;border-right:0;border-radius:180px 0 0 180px;backdrop-filter:blur(16px);
- transform-origin:right center;
- transition:transform 210ms var(--motion-out),opacity 200ms,visibility 0s;
-}
-#arc[hidden]{transform:translateX(14px) scale(.94);opacity:0;visibility:hidden;pointer-events:none;transition-delay:0s,0s,210ms}
-#arc a{position:absolute;background:var(--bg);padding:7px;border-radius:50%;display:flex;box-shadow:0 5px 15px #10163155;transition:background-color 160ms,box-shadow 160ms}
-#arc:not([hidden]) a{animation:reveal-shortcut 220ms var(--motion-out) var(--shortcut-delay,0ms) both}
-@keyframes reveal-shortcut{from{opacity:0;transform:translateX(16px) scale(.85)}}
-#arc a:is(:hover,:focus-visible){background:var(--selected);box-shadow:0 0 0 2px var(--blue),0 5px 15px #10163155;z-index:1}
-#arc a:is(:focus-visible,:hover):before{content:attr(title);position:absolute;right:110%;top:8px;white-space:nowrap;background:var(--bg);color:var(--fg);padding:5px 9px;border-radius:9px;box-shadow:0 3px 10px #09152c40}
+#search input:focus,#q:focus,#filter:focus{outline:none}
+#search:focus-within svg{color:var(--blue)}
 aside{
  display:block;position:fixed;top:0;right:0;bottom:0;z-index:3;width:min(var(--panel-width),100%);
  overflow:auto;scrollbar-width:thin;padding:0 16px 24px;
@@ -120,10 +109,10 @@ aside label{font-size:13px;cursor:pointer}
 .file:focus-within{outline:2px solid var(--blue)}
 #volume{flex:1}#info{overflow-wrap:anywhere}
 .settings #edge,.settings .tools{display:none}
-@media(max-width:1040px){#arc{width:66px;display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center;border-radius:28px;right:4px}#arc a{position:relative;inset:auto!important}#edge[aria-expanded=true]{display:none}#search{width:min(550px,calc(100% - 160px))}}
+@media(max-width:1040px){#search{width:min(550px,calc(100% - 160px))}}
 @media(max-width:680px){.settings #desk{margin-right:0}#search{width:82%}#desk:has(#arc:not([hidden])) #search{margin-right:70px;width:calc(100% - 90px)}header{padding:0 6px}header button{padding:7px}section{padding:10px}}
 @media(max-width:370px){.menu strong{display:none}}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
- .grid button:is(:hover,:focus-visible) i,#arc a:is(:hover,:focus-visible) i{scale:none;translate:none}
+ .grid button:is(:hover,:focus-visible) i{scale:none;translate:none}
 }

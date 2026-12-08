@@ -1,8 +1,8 @@
 {
- "manifest_version":3,"name":"Chust · Alt M","version":"1.1.0",
+ "manifest_version":3,"name":"Chust · Alt M","version":"1.2.0",
  "description":"빠른 메뉴와 영상 배경이 있는 새 탭",
  "permissions":["activeTab","scripting","storage","identity","favicon"],
- "host_permissions":["https://gmail.googleapis.com/*","https://www.googleapis.com/*"],
+ "host_permissions":["http://*/*","https://*/*"],
  "commands":{
   "menu":{"suggested_key":{"default":"Alt+M"},"description":"빠른 메뉴 열기/닫기"},
   "settings":{"suggested_key":{"default":"Alt+C"},"description":"새 탭 설정 열기/닫기"}
@@ -10,5 +10,6 @@
  "background":{"service_worker":"worker.js"},
  "action":{"default_title":"Chust 열기"},
  "chrome_url_overrides":{"newtab":"new.html"},
- "web_accessible_resources":[{"resources":["menu.html"],"matches":["https://*/*","http://*/*"]}]
+ "content_scripts":[{"matches":["https://*/*","http://*/*"],"js":["mount.js","page.js"],"run_at":"document_idle"}],
+ "web_accessible_resources":[{"resources":["menu.html","edge.mjs","lib.mjs","edge.css","_favicon/*"],"matches":["https://*/*","http://*/*"]}]
 }

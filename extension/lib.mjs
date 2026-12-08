@@ -13,7 +13,10 @@ export function yt(s){
  const id=h==='youtu.be'?u.pathname.slice(1):h==='youtube.com'?(u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1]):''
  return /^[\w-]{11}$/.test(id||'')?id:null
 }
-export const compose=d=>'https://mail.google.com/mail/?'+new URLSearchParams({view:'cm',fs:'1',...d})
+export function compose({to='',subject='',body=''},account=0){
+ const params=new URLSearchParams({view:'cm',fs:'1',to,su:subject,body})
+ return 'https://mail.google.com/mail/u/'+account+'/?'+params
+}
 export const $=s=>document.querySelector('#'+s)
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 export const defaults={theme:'system',demo:false,loop:true,auto:true,volume:30,sites:['YouTube','Gmail','Google Drive','GitHub'].map((name,i)=>({name,url:'https://'+['www.youtube.com','mail.google.com','drive.google.com','github.com'][i]+'/',on:true}))}
