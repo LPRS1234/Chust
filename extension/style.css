@@ -80,6 +80,8 @@ section:has(#screen){padding:8px 19px}
 #search input,#search button{background:transparent;border:0;font-size:16px;padding:12px}
 #search button{color:var(--blue);font-size:20px}
 #search input:focus,#q:focus,#filter:focus{outline:none}
+#search:focus-within{outline:none}
+#term:placeholder-shown{caret-color:transparent}
 #search:focus-within svg{color:var(--blue)}
 aside{
  display:block;position:fixed;top:0;right:0;bottom:0;z-index:3;width:min(var(--panel-width),100%);
