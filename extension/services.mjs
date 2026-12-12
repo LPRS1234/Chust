@@ -30,6 +30,15 @@ export function youtubeResults(html) {
   return [...videos.values()]
 }
 
+export async function youtubeHomeVideos(signal) {
+  const response = await fetch('https://www.youtube.com/', {
+    credentials:'include', cache:'no-store', redirect:'error',
+    signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])
+  })
+  if (!response.ok) throw Error('YouTube 홈을 불러올 수 없습니다.')
+  return youtubeResults(await response.text())
+}
+
 export async function searchVideos(query, apiKey) {
   const signal = AbortSignal.timeout(12000)
   if (!apiKey) {

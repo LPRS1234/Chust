@@ -31,11 +31,32 @@ def check_video_menu(context, worker, extension_origin):
         page.evaluate("chrome.storage.session.set({apiKey:'fixture'})")
         page.bring_to_front()
         page.click('#chust-mark')
+        # Both menu entry points must render home without opening a window.
+        pages = list(context.pages)
+        home_requests = []
+        def home_reply(route):
+            home_requests.append(route.request.method)
+            route.fulfill(content_type='text/html',body="""<script>var ytInitialData = {"contents":{
+              "richGridRenderer":{"contents":[{"richItemRenderer":{"content":{"lockupViewModel":{
+                "contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",
+                "metadata":{"lockupMetadataViewModel":{"title":{"content":"Home recommendation"}}}
+              }}}}]}}};</script>""")
+        page.route('https://www.youtube.com/',home_reply)
         page.click('#tool-tube')
+        expect(page.locator('.result')).to_have_text('Home recommendation')
+        page.click('#home')
+        page.click('#pinned-sites button[title="YouTube"]')
+        expect(page.locator('.result')).to_have_text('Home recommendation')
+        assert home_requests == ['GET','GET']
+        assert context.pages == pages
+        page.click('#home')
+        page.click('#chust-mark')
+        page.click('#tool-library')
+        page.click('[data-video-nav=home]')
         expect(page.locator('#discover')).to_be_visible()
+        page.locator('.topics button').nth(1).click()
         expect(page.locator('.result')).to_have_count(3)
         expect(page.locator('.video-cover small').first).to_have_text('3:20')
-        page.locator('.topics button').nth(1).click()
         expect(page.locator('.topics button').nth(1)).to_have_attribute('aria-pressed','true')
         page.locator('.result').first.click()
         page.click('#back')

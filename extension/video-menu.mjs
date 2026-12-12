@@ -1,5 +1,5 @@
 import {$,esc,yt} from './lib.mjs'
-import {searchVideos} from './services.mjs'
+import {searchVideos,youtubeHomeVideos} from './services.mjs'
 import {confirmAction} from './confirm-action.mjs'
 
 const site = 'https://www.youtube.com'
@@ -16,7 +16,7 @@ async function request(type, fields = {}) {
 }
 export function createVideoMenu({show,isCurrent,getScreenSignal,openTab,prefs,account}) {
   let query = '', results = [], searchStatus = '검색어 또는 YouTube 링크를 입력하세요.'
-  const topics = ['전체','게임','뉴스','라이브','음악','스포츠','요리','여행']
+  const topics = ['홈','게임','뉴스','라이브','음악','스포츠','요리','여행']
   let topic = topics[0], feed = []
   let filter = null, favorites = [], libraryRevision = 0
   const status = text => { if ($('video-status')) $('video-status').textContent = text }
@@ -28,7 +28,7 @@ export function createVideoMenu({show,isCurrent,getScreenSignal,openTab,prefs,ac
   }
   function nav(active) {
     return '<nav class="video-nav" aria-label="YouTube 메뉴">' +
-      [['home','유튜브'],['search','검색'],['account','내 계정'],['favorites','즐겨찾기'],['history','기록']].map(([key,label]) =>
+      [['home','탐색'],['search','검색'],['account','내 계정'],['favorites','즐겨찾기'],['history','기록']].map(([key,label]) =>
         '<button data-video-nav="'+key+'" '+(key === active ? 'aria-current="page"' : '')+'>'+label+'</button>').join('')+'</nav>'
   }
   function bindNav() {
@@ -79,6 +79,11 @@ export function createVideoMenu({show,isCurrent,getScreenSignal,openTab,prefs,ac
       play(single ? [items[i]] : [...items.slice(i),...items.slice(0,i)],0,back))
     bindHearts(items,token,single ? () => rows(items,source,token,back) : back)
   }
+  function openYoutubeHome(){
+    topic = topics[0]
+    feed = []
+    tube()
+  }
   function tube(mode='home',scrollTop=0) {
     const token = show('tube',500,`
       <div class="video-top"><img src="logo.png" alt="">${nav(mode)}
@@ -113,10 +118,10 @@ export function createVideoMenu({show,isCurrent,getScreenSignal,openTab,prefs,ac
     }
     let feedStatus = '', listPosition = scrollTop
     $('view').addEventListener('scroll',()=>{listPosition=$('view').scrollTop},{signal:getScreenSignal()})
-    $('reset-video').onclick = () => {topic=topics[0];feed=[];tube()}
+    $('reset-video').onclick = openYoutubeHome
     $('expand-video').hidden = !document.fullscreenEnabled
     handle($('expand-video'),()=>document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),token)
-    $('yt-home').onclick = () => openTab(site)
+    $('yt-home').onclick = openYoutubeHome
     for(const button of document.querySelectorAll('.topics button'))button.onclick = () => {
       topic = button.textContent
       feed = []
@@ -131,10 +136,12 @@ export function createVideoMenu({show,isCurrent,getScreenSignal,openTab,prefs,ac
       render()
       const current = () => isCurrent(token) && mode==='home'
       try{
-        const videos = await searchVideos(topic==='전체' ? '인기 동영상' : topic)
+        const videos = topic===topics[0] ? await youtubeHomeVideos(getScreenSignal()) : await searchVideos(topic)
         if(!current())return
         feed = videos
-        feedStatus = videos.length ? '' : '표시할 영상이 없습니다. 다른 주제를 선택해 주세요.'
+        feedStatus = videos.length ? '' : topic===topics[0]
+          ? '홈에 표시할 영상이 없습니다. ↗ 버튼으로 YouTube 로그인을 확인하거나 다른 주제를 선택하세요.'
+          : '표시할 영상이 없습니다. 다른 주제를 선택해 주세요.'
       }catch{
         if(!current())return
         feedStatus = '영상을 불러올 수 없습니다. 주제를 다시 선택하거나 YouTube에서 열어 보세요.'
@@ -365,5 +372,5 @@ export function createVideoMenu({show,isCurrent,getScreenSignal,openTab,prefs,ac
     },{signal})
     screen.append(frame)
   }
-  return {tube,watch}
+  return {tube,watch,openYoutubeHome}
 }

@@ -34,7 +34,7 @@ const view=$('view'),openTab=url=>chrome.tabs.create({url})
 let page=0,screenController=new AbortController()
 const context={show,isCurrent:id=>id===page,getScreenSignal:()=>screenController.signal,openTab,prefs}
 const {mail}=createMailMenu(context)
-const {tube,watch}=createVideoMenu({...context,account:video=>account(video)})
+const {tube,watch,openYoutubeHome}=createVideoMenu({...context,account:video=>account(video)})
 const account=createYoutubeAccount({...context,tube:()=>tube('search'),watch})
 function show(tab,height,html){
  screenController.abort()
@@ -85,7 +85,7 @@ function home(){
  for(const site of pinned){
   const host=new URL(site.url).hostname
   const action=host==='mail.google.com'?()=>mail():
-   ['www.youtube.com','youtube.com','m.youtube.com'].includes(host)?()=>tube():()=>openTab(site.url)
+   ['www.youtube.com','youtube.com','m.youtube.com'].includes(host)?openYoutubeHome:()=>openTab(site.url)
   const button=siteButton(site,action)
   button.style.setProperty('--slot',$('pinned-sites').childElementCount)
   if(host==='drive.google.com'&&site.name==='Google Drive'){
@@ -97,12 +97,14 @@ function home(){
  if(!sites.length)$('all-sites').textContent='편집에서 사이트를 추가하세요.'
  if(!pinned.length)$('pinned-sites').textContent='새 탭 설정에서 사이트를 선택하세요.'
  $('chust-mark').onclick=()=>{
-  show('tools',184,`<div class="tool-list">
+  show('tools',232,`<div class="tool-list">
    <button id="tool-mail">${logo({url:'https://mail.google.com/'})}Gmail 받은편지함</button>
-   <button id="tool-tube">${logo({url:'https://www.youtube.com/'})}YouTube 검색</button>
+   <button id="tool-tube">${logo({url:'https://www.youtube.com/'})}YouTube 홈</button>
+   <button id="tool-library"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></i>YouTube 검색·보관함</button>
   </div>`)
   $('tool-mail').onclick=()=>mail()
-  $('tool-tube').onclick=()=>tube()
+  $('tool-tube').onclick=openYoutubeHome
+  $('tool-library').onclick=()=>tube('search')
  }
  $('edit').onclick=edit
 }
