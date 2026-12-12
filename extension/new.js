@@ -1,13 +1,20 @@
 import {$,get,save,theme,logo,esc,web,yt} from './lib.mjs'
-import {setupEdge} from './edge.mjs'
 const p=await get(),side=document.querySelector('aside'),v=$('wall')
 theme(p.theme)
-const closeArc=await setupEdge(document,()=>{
- settings()
- $('sites').scrollIntoView()
-})
+globalThis.chustLauncher=$('quick')
+const dateFormat=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'long'})
+let clockTimer
+function updateTime(){
+ clearTimeout(clockTimer)
+ if(document.hidden)return
+ const now=new Date()
+ $('clock').textContent=[now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':')
+ $('today').textContent=dateFormat.format(now)
+ clockTimer=setTimeout(updateTime,60000-now.getTime()%60000)
+}
+updateTime()
+document.addEventListener('visibilitychange',updateTime)
 function settings(){
- closeArc()
  globalThis.dismiss?.()
  side.hidden=!side.hidden
  side.inert=side.hidden
@@ -18,7 +25,6 @@ function settings(){
 }
 function menu(video=''){
  if(!side.hidden)settings()
- closeArc()
  globalThis.chust('',video)
 }
 $('settings').onclick=$('exit').onclick=settings
@@ -48,8 +54,18 @@ $('search').onsubmit=e=>{
 }
 function render(){
  const chosen=p.sites.filter(site=>site.on)
+ const links=chosen.slice(0,5).map(site=>{
+  const link=document.createElement('a')
+  link.href=site.url
+  link.title=site.name
+  link.innerHTML=logo(site)+'<span>'+esc(site.name)+'</span>'
+  return link
+ })
+ $('favorites').replaceChildren(...links)
+ $('site-count').textContent=chosen.length+' / 5'
  $('sites').innerHTML=p.sites.map((s,i)=>'<div class="row item"><input type="checkbox" aria-label="'+esc(s.name)+'" '+(s.on?'checked':chosen.length>=5?'disabled':'')+'>'+logo(s)+'<span>'+esc(s.name)+'</span><button aria-label="위로" '+(!i?'disabled':'')+'>↑</button><button aria-label="아래로" '+(i===p.sites.length-1?'disabled':'')+'>↓</button></div>').join('')
  ;[...$('sites').children].forEach((row,i)=>{
+  if(new URL(p.sites[i].url).hostname==='github.com')row.classList.add('github')
   row.firstChild.onchange=e=>{p.sites[i].on=e.target.checked;save({sites:p.sites})}
   row.querySelectorAll('button').forEach((b,n)=>b.onclick=()=>{
    const j=i+(n?1:-1)
@@ -62,12 +78,15 @@ render()
 chrome.storage.onChanged.addListener((c,area)=>{
  if(area!=='local')return
  if(c.sites){p.sites=c.sites.newValue;render()}
- if(c.theme){theme(c.theme.newValue);$('theme').value=c.theme.newValue}
- if(c.demo)$('demo').checked=c.demo.newValue
+ if(c.theme)applyTheme(c.theme.newValue)
 })
-$('theme').value=p.theme
+function applyTheme(mode){
+ theme(mode)
+ for(const input of $('theme').querySelectorAll('input'))input.checked=input.value===mode
+}
+applyTheme(p.theme)
 $('theme').onchange=e=>save({theme:e.target.value})
-for(const key of ['auto','loop','demo']){
+for(const key of ['auto','loop']){
  $(key).checked=p[key]
  $(key).onchange=e=>{p[key]=e.target.checked;save({[key]:p[key]});v.loop=p.loop}
 }
@@ -77,17 +96,14 @@ $('video').onsubmit=e=>{
  if(id)menu(id)
  else alert('YouTube 영상 주소를 확인하세요.')
 }
-const account=$('account')
-for(let i=0;i<10;i++)account.add(new Option(i===0?'첫 번째 (기본)':(i+1)+'번째',String(i)))
-account.value=String((await chrome.storage.local.get({mailAccount:0})).mailAccount)
-account.onchange=()=>save({mailAccount:Number(account.value)})
-$('keys').onsubmit=async e=>{
- e.preventDefault()
- const key=$('api').value.trim()
- await chrome.storage.session.set({apiKey:key})
- $('api').value=''
- $('keymsg').textContent=key?'이 세션에 적용했습니다. 빈칸으로 적용하면 해제됩니다.':'검색 키를 해제했습니다.'
+$('videoTarget').value=p.videoTarget
+$('videoTarget').onchange=e=>{
+ $('videoFocus').disabled=e.target.value!=='tab'
+ save({videoTarget:e.target.value})
 }
+$('videoFocus').disabled=p.videoTarget!=='tab'
+$('videoFocus').checked=p.videoFocus
+$('videoFocus').onchange=()=>save({videoFocus:$('videoFocus').checked})
 const db=new Promise((resolve,reject)=>{
  const req=indexedDB.open('wallpaper',1)
  req.onupgradeneeded=()=>req.result.createObjectStore('files')
@@ -131,7 +147,7 @@ function apply(file,start){
  v.removeAttribute('src')
  v.load()
  $('play').disabled=!file
- if(!file){info('사용 권한이 있는 로컬 영상을 선택하세요.');return}
+ if(!file){info('기본 배경');return}
  info(file.name)
  v.src=URL.createObjectURL(file)
  $('mute').checked=v.muted=true

@@ -1,9 +1,15 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import os
-root=Path('extension').resolve()
+from urllib.parse import urlparse
+from check_youtube_account import check_youtube_account
+from check_video_menu import check_video_menu
+import os,shutil,tempfile
 os.environ['PLAYWRIGHT_BROWSERS_PATH']=str(Path.home()/'AppData/Local/ms-playwright')
-with sync_playwright() as p:
+with tempfile.TemporaryDirectory() as workspace,sync_playwright() as p:
+ root=Path(shutil.copytree('extension',Path(workspace)/'extension')).resolve()
+ # Exercise Chrome command callbacks in headless Chromium using only the temporary test copy.
+ with (root/'worker.js').open('a',encoding='utf-8') as script:
+  script.write('\nObject.assign(globalThis,{handleCommand,toggle});\n')
  c=p.chromium.launch_persistent_context('',channel='chromium',headless=True,args=[f'--load-extension={root}',f'--disable-extensions-except={root}'])
  try:
   sw=c.service_workers[0] if c.service_workers else c.wait_for_event('serviceworker',timeout=6000)
@@ -53,92 +59,81 @@ with sync_playwright() as p:
    el.getAnimations().some(a=>a.transitionProperty==='transform')""")
   t.locator('aside').wait_for(state='hidden')
   toggle_settings()
-  t.select_option('#theme','dark')
-  t.check('#demo')
+  t.locator('#theme input[value=dark]').check()
+  assert t.locator('#demo,#keys,#account,#mailInterval,#mailNotify').count()==0
+  sw.evaluate("chrome.storage.local.set({demo:true})")
   t.keyboard.press('Escape')
-  click('edge')
-  assert t.locator('#arc a').count()==4
-  assert t.locator('#arc').evaluate('el=>getComputedStyle(el).backgroundImage')=='none'
+  logo=t.locator('#quick')
+  assert logo.evaluate('el=>Math.abs(el.getBoundingClientRect().left+el.offsetWidth/2-innerWidth/2)<1')
+  click('quick')
+  t.locator('#quick[aria-expanded=true]').wait_for()
+  with t.expect_event('framedetached',predicate=lambda f:'menu.html' in f.url):
+   click('term')
+  assert t.locator('#term').evaluate('el=>el===document.activeElement')
   other=c.new_page()
   other.set_default_timeout(4000)
-  other.route('https://example.org/**',lambda r:r.fulfill(content_type='text/html',body='<input autofocus>'))
+  other.route('https://example.org/**',lambda r:r.fulfill(content_type='text/html',headers={'Content-Security-Policy':"img-src 'none'; require-trusted-types-for 'script'"},body='<button style="position:fixed;bottom:10px" onclick="this.textContent=1">outside</button><iframe style="position:fixed;bottom:60px" srcdoc="<button>nested</button>"></iframe>'))
   other.goto('https://example.org/chust')
-  other.wait_for_selector('chust-edge',state='attached')
-  session=c.new_cdp_session(other)
-  def edge_state(target=session):
-   tree=target.send('DOM.getDocument',{'depth':-1,'pierce':True})['root']
-   html=next(node for node in tree['children'] if node['nodeName']=='HTML')
-   host=next(node for node in html['children'] if node['nodeName']=='CHUST-EDGE')
-   arc=host['shadowRoots'][0]['children'][1]
-   return ['hidden' in arc['attributes'],arc['childNodeCount']]
-  other.wait_for_timeout(350)
-  assert edge_state()==[False,4]
-  other.evaluate("document.querySelector('chust-edge').remove()")
-  other.wait_for_selector('chust-edge',state='attached',timeout=1500)
-  assert edge_state()==[False,4]
-  other.evaluate("""()=>{
-   const cover=document.createElement('div')
+  launcher=other.locator('chust-launcher')
+  launcher.wait_for(state='attached')
+  other.evaluate("document.querySelector('chust-launcher').remove()")
+  launcher.wait_for(state='attached')
+  other.evaluate("""()=>{const cover=document.createElement('div')
    cover.style.cssText='position:fixed;inset:0;z-index:2147483647;background:white'
-   document.body.append(cover)
+   document.body.append(cover)}""")
+  t.bring_to_front()
+  other.bring_to_front()
+  other.wait_for_function("document.elementFromPoint(innerWidth/2,20)?.localName==='chust-launcher'")
+  assert launcher.count()==1
+  assert sw.evaluate("""async()=>{const [tab]=await chrome.tabs.query({url:'https://example.org/*'})
+   const [check]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:async()=>{
+    const img=globalThis.chustLauncher.querySelector('img')
+    await img.decode()
+    return img.naturalWidth>0
+   }})
+   return check.result
   }""")
-  t.bring_to_front()
-  other.bring_to_front()
-  other.wait_for_function("""() => document.elementFromPoint(innerWidth-10,innerHeight/2)?.localName==='chust-edge'""")
-  assert other.locator('chust-edge').count()==1
-  def youtube_page(route):
-   route.fulfill(content_type='text/html',body='<title>YouTube shortcut</title>')
-  c.route('https://www.youtube.com/**',youtube_page)
-  def verify_shortcut(activate):
-   with c.expect_page(timeout=4000) as opened:
-    activate()
-   destination=opened.value
-   destination.wait_for_url('https://www.youtube.com/',timeout=4000)
-   destination.wait_for_selector('chust-edge',state='attached',timeout=4000)
-   assert edge_state(c.new_cdp_session(destination))==[True,4], 'destination menu still open'
-   assert edge_state()==[True,4], 'web tab menu still open'
-   assert t.locator('#edge').get_attribute('aria-expanded')=='false', 'new tab menu still open'
-   destination.close()
-  t.bring_to_front()
-  verify_shortcut(lambda:t.locator('#arc a').first.click())
-  other.bring_to_front()
-  def open_web_edge():
-   other.mouse.click(other.viewport_size['width']-12,other.viewport_size['height']//2)
-   t.locator('#edge[aria-expanded="true"]').wait_for(state='attached')
-  open_web_edge()
-  verify_shortcut(lambda:other.keyboard.press('Enter'))
-  c.unroute('https://www.youtube.com/**',youtube_page)
-  other.bring_to_front()
-  open_web_edge()
-  other.keyboard.press('Alt+m')
-  other.wait_for_timeout(450)
+  other.mouse.click(other.viewport_size['width']/2,20)
+  other.wait_for_timeout(350)
   web_menu=next(f for f in other.frames if 'menu.html' in f.url)
-  web_menu.click('#tube')
+  web_menu.locator('#pinned-sites button[title="YouTube"]').click()
   check_empty_search(web_menu,'#q','#find')
   with other.expect_event('framedetached',predicate=lambda f:f==web_menu):
-   web_menu.press('#q','Alt+m')
-  other.keyboard.press('Escape')
-  t.locator('#edge[aria-expanded="false"]').wait_for(state='attached')
-  other.mouse.click(other.viewport_size['width']-12,other.viewport_size['height']//2)
-  t.locator('#edge[aria-expanded="true"]').wait_for(state='attached')
-  assert edge_state()==[False,4]
+   other.mouse.click(other.viewport_size['width']/2,20)
+  other.evaluate('document.body.lastElementChild.remove()')
+  other.keyboard.press('Alt+m')
+  other.wait_for_timeout(350)
+  web_menu=next(f for f in other.frames if 'menu.html' in f.url)
+  with other.expect_event('framedetached',predicate=lambda f:f==web_menu):
+   other.get_by_text('outside',exact=True).click()
+  assert other.locator('body > button').inner_text()=='1'
+  other.mouse.click(other.viewport_size['width']/2,20)
+  other.wait_for_timeout(350)
+  web_menu=next(f for f in other.frames if 'menu.html' in f.url)
+  with other.expect_event('framedetached',predicate=lambda f:f==web_menu,timeout=3000):
+   other.frame_locator('body > iframe').get_by_text('nested').click()
   other.close()
   t.bring_to_front()
-  arc_icon=t.locator('#arc a i').first
-  arc_icon.hover()
-  t.wait_for_timeout(250)
-  assert float(arc_icon.evaluate("el=>getComputedStyle(el).scale"))>1
-  t.keyboard.press('Escape')
-  assert t.locator('#edge').evaluate('el=>el===document.activeElement')
   t.keyboard.press('Alt+m')
   t.wait_for_timeout(350)
   m=next(f for f in t.frames if 'menu.html' in f.url)
   btn=lambda s:m.locator('#'+s).click()
   with t.expect_event('framedetached',predicate=lambda f:f==m):
-   m.press('#home','Alt+m')
+   m.press('#edit','Alt+m')
   t.keyboard.press('Alt+m')
   t.wait_for_timeout(350)
   m=next(f for f in t.frames if 'menu.html' in f.url)
-  shortcut=m.locator('.grid button').first
+  assert m.locator('#all-sites button').count()==4
+  assert m.locator('#all-sites').evaluate('el=>el.scrollHeight===el.clientHeight')
+  assert m.locator('#pinned-sites button').count()==4
+  dock=m.locator('#pinned-sites button')
+  delays=dock.evaluate_all("buttons=>buttons.map(b=>parseFloat(getComputedStyle(b).animationDelay))")
+  assert delays==sorted(set(delays)) and delays[-1]>0
+  dock.first.focus()
+  t.wait_for_timeout(200)
+  assert dock.first.locator('i').evaluate("el=>getComputedStyle(el).translate")=='0px -2px'
+  assert m.locator('#chust-mark img').evaluate("img=>img.complete && img.naturalWidth>0")
+  shortcut=m.locator('#all-sites button').first
   shortcut.hover()
   t.wait_for_timeout(250)
   assert float(shortcut.locator('i').evaluate("el=>getComputedStyle(el).scale"))>1
@@ -146,13 +141,16 @@ with sync_playwright() as p:
   m.locator('#name').fill('Example')
   m.locator('#url').fill('example.org')
   btn('add')
-  btn('mail')
+  btn('done')
+  m.locator('#pinned-sites button[title="Gmail"]').click()
+  m.locator('.letter').first.wait_for()
   assert m.locator('.letter').count()==3
   m.locator('#filter').fill('회의')
   assert m.locator('.letter:visible').count()==1
   btn('write')
   m.locator('#subject').fill('테스트')
-  btn('tube')
+  btn('home')
+  m.locator('#pinned-sites button[title="YouTube"]').click()
   m.locator('#q').fill('산')
   btn('find')
   m.locator('.result').first.click()
@@ -161,9 +159,7 @@ with sync_playwright() as p:
   btn('close')
   t.reload()
   t.wait_for_selector('html[data-theme=dark]')
-  click('edge')
-  assert t.locator('#arc a').count()==5
-  t.keyboard.press('Escape')
+  assert t.locator('#sites input:checked').count()==5
   click('settings')
   import cv2,numpy as np,tempfile
   with tempfile.TemporaryDirectory() as d:
@@ -185,7 +181,7 @@ with sync_playwright() as p:
   click('quick')
   t.wait_for_timeout(350)
   m=next(f for f in t.frames if 'menu.html' in f.url)
-  btn('mail')
+  m.locator('#pinned-sites button[title="Gmail"]').click()
   btn('write')
   assert m.locator('#subject').input_value()=='테스트'
   t.wait_for_timeout(250)
@@ -198,7 +194,7 @@ with sync_playwright() as p:
   t.press('#link','Enter')
   t.wait_for_timeout(400)
   m=next(f for f in t.frames if 'menu.html' in f.url)
-  assert m.locator('#screen iframe').get_attribute('src').endswith('/embed/abcdefghijk')
+  assert urlparse(m.locator('#screen iframe').get_attribute('src')).path=='/embed/abcdefghijk'
   btn('close')
   t.route('https://www.googleapis.com/chust-check',lambda r:r.fulfill(content_type='text/html',body='<input autofocus>'))
   t.goto('https://www.googleapis.com/chust-check')
@@ -206,7 +202,7 @@ with sync_playwright() as p:
   t.wait_for_timeout(500)
   m=next(f for f in t.frames if 'menu.html' in f.url)
   m.wait_for_selector('#edit')
-  assert m.evaluate('innerWidth===520 && innerHeight===210')
+  assert m.evaluate('innerWidth===520 && innerHeight===184')
   with t.expect_event('framedetached',predicate=lambda frame:frame==m):
    btn('close')
   t.wait_for_function("document.activeElement.tagName==='INPUT'")
@@ -219,14 +215,14 @@ with sync_playwright() as p:
   m.wait_for_selector('#edit')
   btn('close')
   click('settings')
-  t.uncheck('#demo')
+  sw.evaluate("chrome.storage.local.set({demo:false})")
   t.locator('#sites input').first.uncheck()
-  t.locator('#arc a').nth(4).wait_for(state='detached')
+  assert t.locator('#sites input:checked').count()==4
   t.locator('#sites input').first.check()
-  t.locator('#arc a').nth(4).wait_for(state='attached')
+  assert t.locator('#sites input:checked').count()==5
   t.locator('#sites button').nth(1).click()
   t.wait_for_timeout(150)
-  assert t.locator('#arc a').first.get_attribute('title')=='Gmail'
+  assert t.locator('#sites input').first.get_attribute('aria-label')=='Gmail'
   click('exit')
   click('quick')
   t.wait_for_timeout(350)
@@ -239,18 +235,19 @@ with sync_playwright() as p:
     return Promise.resolve(new Response('<feed xmlns="http://purl.org/atom/ns#"><entry><author><name>Example</name></author><title>Test &amp; review</title><issued>2026-10-10T10:10:00Z</issued><link href="https://mail.google.com/mail/?message_id=aaa111"/></entry></feed>'))
    }
   }""")
-  btn('mail')
+  m.locator('#pinned-sites button[title="Gmail"]').click()
   m.locator('.letter').get_by_text('Test & review').wait_for()
   assert m.locator('.letter b').inner_text()=='Example'
   t.route('https://www.youtube.com/results**',lambda r:r.fulfill(content_type='text/html',body="""<script>var ytInitialData = {"contents":[{"videoRenderer":{"videoId":"abcdefghijk","title":{"runs":[{"text":"Example & test"}]}}},{"lockupViewModel":{"contentId":"12345678901","contentType":"LOCKUP_CONTENT_TYPE_VIDEO","metadata":{"lockupMetadataViewModel":{"title":{"content":"Second"}}}}}]};</script>"""))
   t.route('https://i.ytimg.com/**',lambda r:r.abort())
-  btn('tube')
+  btn('home')
+  m.locator('#pinned-sites button[title="YouTube"]').click()
   m.fill('#q','sample')
   btn('find')
   m.get_by_text('Example & test').wait_for()
   assert m.locator('.result').count()==2
   m.locator('.result').first.click()
-  assert m.locator('#screen iframe').get_attribute('src').endswith('/embed/abcdefghijk')
+  assert urlparse(m.locator('#screen iframe').get_attribute('src')).path=='/embed/abcdefghijk'
   btn('back')
   assert m.locator('#q').input_value()=='sample'
   btn('close')
@@ -258,16 +255,20 @@ with sync_playwright() as p:
   click('settings')
   assert not t.locator('aside').evaluate('el=>el.getAnimations().length')
   click('exit')
-  click('edge')
-  t.locator('#arc a').first.hover()
-  assert t.locator('#arc a i').first.evaluate('el=>getComputedStyle(el).scale')=='none'
-  t.keyboard.press('Escape')
+  logo.hover()
+  assert logo.locator('img').evaluate('el=>getComputedStyle(el).scale')=='none'
   click('quick')
   t.wait_for_timeout(250)
   m=next(f for f in t.frames if 'menu.html' in f.url)
   assert not m.frame_element().evaluate('el=>el.getAnimations().length')
+  pin=m.locator('#pinned-sites button').first
+  pin.hover()
+  assert pin.evaluate("el=>getComputedStyle(el).animationName")=='none'
+  assert pin.locator('i').evaluate("el=>getComputedStyle(el).translate")=='none'
   btn('close')
   t.locator('#quick').wait_for()
   assert not errors,errors
+  check_youtube_account(c,sw.url.rsplit('/',1)[0])
+  check_video_menu(c,sw,sw.url.rsplit('/',1)[0])
   print('Chromium extension checks passed')
  finally:c.close()

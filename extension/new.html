@@ -1,22 +1,40 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>새 탭</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="edge.css"><body class="new">
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>새 탭</title><link rel="icon" type="image/png" href="logo.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="launcher.css"><body class="new">
 <video id="wall" muted playsinline disablepictureinpicture></video>
-<div id="desk"><div class="tools"><button id="quick">빠른 메뉴 <kbd>Alt M</kbd></button><button id="settings" aria-controls="preferences" aria-expanded="false">설정 <kbd>Alt C</kbd></button></div>
-<form id="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="term" placeholder="Google 검색 또는 주소 입력" autocomplete="off"><button aria-label="검색">↗</button></form>
-<button id="edge" aria-label="바로가기" aria-controls="arc" aria-expanded="false">⠿</button><nav id="arc" aria-label="고정 사이트" hidden inert></nav></div>
-<aside id="preferences" aria-labelledby="settings-title" hidden inert><header><strong id="settings-title">새 탭 설정</strong><button id="exit" aria-label="설정 닫기">×</button></header>
+<button id="quick" title="Chust 메뉴 (Alt + M)" aria-label="Chust 메뉴 (Alt + M)" aria-expanded="false"><img src="logo.png" alt=""></button>
+<div id="desk">
+<div class="tools"><button id="settings" aria-controls="preferences" aria-expanded="false" title="새 탭 설정 (Alt + C)">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>설정
+</button></div>
+<div class="start">
+ <time id="clock"></time>
+ <div id="today"></div>
+ <form id="search" role="search">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/></svg>
+  <input id="term" aria-label="Google 검색 또는 주소 입력" placeholder="Google 검색 또는 주소 입력" autocomplete="off">
+  <button aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+ </form>
+ <nav id="favorites" aria-label="고정 사이트"></nav>
+</div>
+</div>
+<aside id="preferences" aria-labelledby="settings-title" hidden inert><header><img src="logo.png" alt="" width="28" height="28"><h1 id="settings-title">새 탭 설정</h1><kbd>Alt + C</kbd><button id="exit" aria-label="설정 닫기">×</button></header>
 <div class="setting-group">
-<h3>화면 모드</h3><select id="theme" aria-label="화면 모드"><option value="system">시스템 설정</option><option value="light">라이트</option><option value="dark">다크</option></select>
+<h2 id="theme-title">화면 모드</h2>
+<div id="theme" role="radiogroup" aria-labelledby="theme-title">
+ <label><input type="radio" name="theme" value="system"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>시스템</label>
+ <label><input type="radio" name="theme" value="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>라이트</label>
+ <label><input type="radio" name="theme" value="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z"/></svg>다크</label>
+</div>
 </div><div class="setting-group">
-<h3>영상 배경</h3><label class="file">내 영상 선택<input type="file" accept="video/*" id="file"></label><p id="info">사용 권한이 있는 로컬 영상을 선택하세요.</p>
-<div class="row"><button id="play">재생</button><label><input type="checkbox" id="mute" checked> 음소거</label><button id="reset">기본 배경</button></div>
+<h2>영상 배경</h2>
+<div class="wall-source"><span id="info" role="status">기본 배경</span><label class="file">영상 선택<input type="file" accept="video/*" id="file"></label></div>
+<div class="row playback"><button id="play">재생</button><label><input type="checkbox" id="mute" checked> 음소거</label><button id="reset">기본 배경 복원</button></div>
 <label class="row">음량<input type="range" id="volume" min="0" max="100"><output id="amount"></output></label>
-<label><input type="checkbox" id="loop"> 반복 재생</label>　<label><input type="checkbox" id="auto"> 음소거 자동재생</label>
+<div class="play-options"><label><input type="checkbox" id="loop"> 반복 재생</label><label><input type="checkbox" id="auto"> 음소거 자동재생</label></div>
 </div><div class="setting-group">
-<h3>바로가기 <small>최대 5개</small></h3><div id="sites"></div><button id="manage">고정 사이트 관리 ↗</button>
+<div class="section-head"><h2>바로가기</h2><span id="site-count" title="선택한 사이트 / 최대 개수"></span><button id="manage">사이트 편집</button></div><div id="sites"></div>
 </div><div class="setting-group">
-<h3>YouTube 미니 플레이어</h3><form class="row" id="video"><input id="link" placeholder="영상 링크" required><button>열기</button></form>
-</div><div class="setting-group">
-<h3>서비스 연결</h3><label><input type="checkbox" id="demo"> 체험 모드 · 예시 메일과 검색 결과</label>
-<label class="row">Gmail 계정 순서 <select id="account" aria-label="Gmail 계정 순서"></select></label>
-<form id="keys" class="row"><input type="password" id="api" autocomplete="off" placeholder="YouTube Data API 키 (선택)"><button>적용</button></form><p id="keymsg">기본 검색은 YouTube 웹 검색을 사용합니다. 입력한 키는 현재 세션에만 적용됩니다.</p>
+<h2>YouTube 재생</h2>
+<label class="row">재생 위치 <select id="videoTarget"><option value="menu">메뉴 미니 플레이어</option><option value="tab">YouTube 탭</option></select></label>
+<label><input type="checkbox" id="videoFocus"> 재생할 YouTube 탭을 앞으로 가져오기</label>
+<form class="row" id="video"><input id="link" aria-label="YouTube 영상 링크" placeholder="YouTube 영상 링크" required><button>열기</button></form>
 </div></aside><script src="mount.js"></script><script type="module" src="new.js"></script></body></html>

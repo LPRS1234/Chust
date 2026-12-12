@@ -10,17 +10,21 @@ export function yt(s){
  const url=web(s)
  if(!url)return null
  const u=new URL(url),h=u.hostname.replace(/^(www|m)\./,'')
- const id=h==='youtu.be'?u.pathname.slice(1):h==='youtube.com'?(u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1]):''
+ const id=h==='youtu.be'?u.pathname.match(/^\/([\w-]{11})\/?$/)?.[1]:h==='youtube.com'?(u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})\/?$/)?.[1]):''
  return /^[\w-]{11}$/.test(id||'')?id:null
 }
 export function compose({to='',subject='',body=''},account=0){
  const params=new URLSearchParams({view:'cm',fs:'1',to,su:subject,body})
+ if(typeof account==='string'&&account.includes('@')){
+  params.set('authuser',account)
+  return 'https://mail.google.com/mail/u/?'+params
+ }
  return 'https://mail.google.com/mail/u/'+account+'/?'+params
 }
 export const $=s=>document.querySelector('#'+s)
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 export const defaults={theme:'system',demo:false,loop:true,auto:true,volume:30,sites:['YouTube','Gmail','Google Drive','GitHub'].map((name,i)=>({name,url:'https://'+['www.youtube.com','mail.google.com','drive.google.com','github.com'][i]+'/',on:true}))}
-export const get=()=>chrome.storage.local.get(defaults)
+export const get=()=>chrome.storage.local.get({...defaults,videoTarget:'menu',videoFocus:true,mailInterval:5,mailNotify:'vip',mailAccount:0})
 export const save=data=>chrome.storage.local.set(data)
 export function theme(mode){document.documentElement.dataset.theme=mode}
 export function logo(site){

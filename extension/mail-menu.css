@@ -1,0 +1,59 @@
+.mail-heading,.mail-toolbar,.mail-filters,.mail-file {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+}
+.mail-heading,.mail-file {justify-content:space-between}
+.mail-screen:has(#write) {display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+.mail-screen:has(#write) .mail-heading{display:contents}
+.mail-heading:has(#list){margin-bottom:10px;gap:16px}
+.mail-heading:has(#list) b{font-size:17px;letter-spacing:-.04em}
+#write{grid-area:1/3}
+.mail-toolbar{grid-area:1/2;justify-self:end;margin-right:10px;justify-content:end}
+.mail-screen>.mail-toolbar button{padding:5px 6px;background:transparent;color:var(--muted);font-size:12px}
+.mail-screen>.mail-toolbar button:hover{background:var(--soft);color:var(--blue)}
+#mail-items,#state{grid-column:1/-1;min-width:0}
+.mail-screen .letter{gap:10px;padding:11px 4px}
+.letter b{max-width:23%}
+.letter small{font-size:11px}
+.letter small:not(:last-child){color:var(--blue);font-weight:600}
+@media(max-width:460px){
+  .mail-toolbar{grid-area:2/1/3/4;justify-self:start;justify-content:start}
+}
+.mail-toolbar,.mail-filters {margin-block:6px}
+.mail-filters button {
+  padding:4px 10px;
+  background:transparent;
+  color:var(--muted);
+}
+.mail-filters button[aria-pressed=true] {color:var(--ink-accent);background:var(--tint)}
+.mail-screen #filter:focus-visible {outline:2px solid var(--ink-accent);outline-offset:-2px}
+.mail-screen #more-mail {margin-top:8px}
+.mail-screen #mail-count,.mail-preview,.mail-file span {overflow-wrap:anywhere}
+.mail-preview h2 {font-size:16px;margin:12px 0 4px}
+.mail-preview p {white-space:pre-wrap;color:var(--fg)}
+.mail-screen fieldset {min-width:0;margin:0;padding:0;border:0}
+#mail-compose :is(#to,#subject,#body){
+  display:block;margin:0 0 8px;padding:8px 12px;background:color-mix(in srgb,var(--soft) 55%,var(--bg));
+  border-color:color-mix(in srgb,var(--muted) 30%,var(--bg));
+}
+#drop-files{
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;
+  border:1px dashed color-mix(in srgb,var(--muted) 65%,var(--bg));font-size:13px;
+}
+#drop-files svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+#mail-compose .mail-toolbar{width:100%;margin:10px 0 0;justify-content:space-between;gap:8px}
+#clear{color:var(--muted);background:transparent}
+#clear:hover{color:light-dark(#ae2929,#ffaaaa);background:var(--soft)}
+#continue{padding-inline:16px}
+.mail-screen .file input {width:100%;height:100%}
+.mail-file {margin:4px 0}
+.mail-file span {flex:1;min-width:0}
+.mail-file button {padding:3px 8px}
+.mail-screen p {margin:7px 0}
+.mail-screen #body {height:70px}
+@media(max-width:370px) {
+  .mail-screen .letter {flex-wrap:wrap;column-gap:4px}
+  .mail-screen .letter small {font-size:11px}
+}

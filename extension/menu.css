@@ -1,0 +1,101 @@
+.menu {
+  --ink-accent:var(--blue);
+  --tint:var(--selected);
+  letter-spacing:-.015em;
+}
+.menu main {position:relative;border-color:var(--line)}
+.menu input:not([type=checkbox]),.menu textarea{background:var(--bg);border-color:var(--line)}
+.menu input::placeholder,.menu textarea::placeholder{color:var(--muted)}
+.menu input:focus-visible,.menu textarea:focus-visible{outline:2px solid var(--blue);outline-offset:-1px}
+.menu button:where(:not(.letter,.result)){border-radius:8px}
+#home{color:var(--muted)}
+#view:not(.launcher){padding:14px 18px}
+#view:has(#screen){padding:8px 18px}
+#outside{background:transparent;color:var(--blue);padding-inline:0}
+#find{padding:10px 18px}
+#status{line-height:1.65}
+#detail-bar {min-height:40px;height:40px;padding:0 40px 0 12px;justify-content:flex-start;gap:12px;background:var(--bg);box-shadow:none}
+#detail-bar strong {font-size:14px;color:var(--fg);letter-spacing:0}
+#close {position:absolute;z-index:1;right:6px;top:6px;width:28px;height:28px;padding:0;background:transparent;color:var(--muted)}
+#close:hover {background:var(--soft);color:var(--fg)}
+#view.launcher {
+  display:grid;grid-template-columns:42% 58%;padding:0;
+  overflow:hidden;font-size:12px;line-height:1.5;
+}
+.directory {
+  min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 10px 8px;
+  border-right:1px solid var(--line);background:var(--soft);
+}
+.directory-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.directory-head h1 {display:flex;align-items:center;gap:6px;font-size:13px;margin:0;padding-inline-start:4px;font-weight:600}
+.directory-head button {font-size:12px;color:var(--blue);padding:4px 8px;background:transparent}
+#all-sites {overflow:auto;scrollbar-width:thin;min-height:0;color:var(--muted)}
+#all-sites button,#pinned-sites button {background:transparent;color:var(--fg);font-weight:500}
+#all-sites button {
+  display:grid;grid-template-columns:20px minmax(0,1fr) 16px;align-items:center;gap:9px;
+  width:100%;height:32px;text-align:left;padding:0 5px;font-size:13px;
+}
+#all-sites button:last-child {border-bottom-color:transparent}
+#all-sites button::after {content:'↗';font-size:11px;color:var(--muted);text-align:center;transition:transform 140ms var(--motion-out),color 140ms}
+#all-sites button:is(:hover,:focus-visible)::after {color:var(--ink-accent);transform:translate(1px,-1px)}
+.launcher button span {max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.launcher i {background:transparent;width:20px;height:20px}
+.launcher i>* {width:16px;height:16px}
+.launcher .github svg path {fill:var(--fg)}
+#all-sites button:is(:hover,:focus-visible),.directory-head button:hover {background:var(--tint)}
+.menu button:focus-visible {outline:2px solid var(--ink-accent);outline-offset:-2px}
+.launch-dock {min-width:0;display:flex;flex-direction:column;align-items:center;padding:10px}
+#chust-mark {display:flex;align-items:center;gap:6px;align-self:start;background:transparent;padding:3px 6px;font-size:14px}
+#chust-mark:hover{background:var(--soft)}
+#chust-mark img {width:30px;height:30px;object-fit:contain;transition:transform 180ms var(--motion-out)}
+#chust-mark span{font-size:19px;color:var(--muted)}
+#chust-mark:is(:hover,:focus-visible) img {transform:translateY(-2px) rotate(-4deg)}
+#chust-mark:active img {transform:scale(.96)}
+.launch-dock h2 {align-self:start;font-size:12px;color:var(--muted);font-weight:500;margin:14px 0 8px 9px}
+#pinned-sites {
+  width:100%;display:flex;align-items:center;justify-content:center;min-height:51px;
+  color:var(--muted);font-size:12px;text-align:center;
+}
+#pinned-sites button {min-width:0;max-width:74px;flex:1;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:5px;padding:3px 1px;font-size:11px}
+#pinned-sites i {
+  width:40px;height:40px;border-radius:13px;background:var(--soft);border:1px solid transparent;
+  transition:scale 150ms var(--motion-out),translate 150ms var(--motion-out),background-color 150ms,border-color 150ms;
+}
+#pinned-sites i>*{width:21px;height:21px}
+#pinned-sites button:is(:hover,:focus-visible) {color:var(--ink-accent)}
+#pinned-sites button:is(:hover,:focus-visible) i {translate:0 -2px;background:var(--tint);border-color:var(--ink-accent)}
+#pinned-sites button:active i {scale:.96;translate:0 0}
+.launcher i {transition:scale 140ms ease-out}
+.launcher button:is(:hover,:focus-visible) i {scale:1.06}
+.tool-list {display:grid;gap:6px}
+.tool-list button{display:flex;align-items:center;gap:10px;background:transparent}
+.tool-list button:hover{background:var(--soft)}
+.tool-list button::after{content:'›';margin-left:auto;color:var(--muted);font-size:18px}
+#yt-actions,#yt-links,.account-item {display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-block:5px}
+#yt-links button {background:transparent;color:var(--ink-accent);font-size:11px}
+.account-item {border-bottom:1px solid var(--line);padding-bottom:4px}
+.account-item button:first-child {flex:1;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.confirm-action {max-width:min(320px,92%);padding:16px;border:1px solid var(--line);border-radius:12px;color:var(--fg);background:var(--bg)}
+.confirm-action::backdrop {background:#10172280}
+.confirm-action p {margin:0 0 12px;color:inherit;overflow-wrap:anywhere}
+.confirm-action form>div {text-align:end}
+@media(prefers-reduced-motion:no-preference){
+  #pinned-sites button {animation:dock-arrive 160ms var(--motion-out) backwards;animation-delay:calc(var(--slot,0) * 22ms)}
+  #detail-bar:not([hidden]) ~ #view {animation:detail-arrive 150ms var(--motion-out)}
+  @keyframes dock-arrive {from {opacity:0;transform:translateY(4px)}}
+  @keyframes detail-arrive {from {opacity:.4;transform:translateY(3px)}}
+}
+@media(max-width:410px){
+  #view.launcher {grid-template-columns:41% 59%}
+  .directory {padding-inline:4px}
+  .launch-dock{padding-inline:4px}
+  #chust-mark img {width:24px;height:24px}
+  #pinned-sites i{width:30px;height:32px;border-radius:10px}
+  #pinned-sites button{font-size:10px}
+  #view:not(.launcher){padding-inline:10px}
+  #all-sites button{gap:4px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .launcher button:is(:hover,:focus-visible,:active) i,#pinned-sites button:is(:hover,:focus-visible,:active) i {scale:none;translate:none}
+  #all-sites button:is(:hover,:focus-visible)::after,#chust-mark:is(:hover,:focus-visible,:active) img {transform:none}
+}

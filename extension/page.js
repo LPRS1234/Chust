@@ -6,22 +6,22 @@ if (!globalThis.chustPageReady) {
 function initializePage() {
   let mounting = false
   let restore
-  async function ensureEdge() {
+  async function ensureLauncher() {
     if (restore) return restore()
     if (mounting || !chrome.runtime.id) return
     mounting = true
     try {
-      restore = await mountEdge()
+      restore = await mountLauncher()
     } catch (error) {
-      if (chrome.runtime.id) console.warn('Chust 엣지 메뉴를 열 수 없습니다.', error.name)
+      if (chrome.runtime.id) console.warn('Chust 메뉴 로고를 표시할 수 없습니다.', error.name)
     } finally {
       mounting = false
     }
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
-    if (message.ensureEdge) {
-      ensureEdge()
+    if (message.ensureLauncher) {
+      ensureLauncher()
       respond(true)
       return
     }
@@ -37,31 +37,40 @@ function initializePage() {
     if (!event.repeat) chrome.runtime.sendMessage('quickMenu')
   }, true)
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) ensureEdge()
+    if (!document.hidden) ensureLauncher()
   })
-  window.addEventListener('pageshow', ensureEdge)
-  ensureEdge()
+  window.addEventListener('pageshow', ensureLauncher)
+  ensureLauncher()
 }
 
-async function mountEdge() {
+async function mountLauncher() {
   const url = chrome.runtime.getURL
-  const [{setupEdge}, css] = await Promise.all([
-    import(url('edge.mjs')),
-    fetch(url('edge.css')).then(response => response.text())
-  ])
-  const host = document.createElement('chust-edge')
+  const css = await fetch(url('launcher.css')).then(response => response.text())
+  const host = document.createElement('chust-launcher')
   host.lang = 'ko'
   host.popover = 'manual'
-  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;right:0!important;top:0!important;width:0!important;height:100dvh!important;overflow:visible!important;z-index:2147483646!important;pointer-events:none!important'
+  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;inset:0 auto auto 0!important;width:0!important;height:0!important;overflow:visible!important;pointer-events:none!important'
   const root = host.attachShadow({mode:'closed'})
   const sheet = new CSSStyleSheet()
   sheet.replaceSync(css)
   root.adoptedStyleSheets = [sheet]
-  root.innerHTML = '<button id="edge" aria-label="바로가기" aria-controls="arc" aria-expanded="false">⠿</button><nav id="arc" aria-label="고정 사이트" hidden inert></nav>'
-  await setupEdge(root, () => chrome.runtime.sendMessage('editSites'))
+  const button = document.createElement('button')
+  button.id = 'quick'
+  button.title = 'Chust 메뉴 (Alt + M)'
+  button.setAttribute('aria-expanded','false')
+  button.setAttribute('aria-label',button.title)
+  const img = document.createElement('img')
+  img.src = url('logo.png')
+  img.alt = ''
+  button.append(img)
+  root.append(button)
+  globalThis.chustLauncher = button
+  button.onclick = event => {
+    if (event.isTrusted && chrome.runtime.id) chrome.runtime.sendMessage('quickMenu')
+  }
   // A tab can still contain the previous extension's inactive shadow host after a reload.
-  for (const stale of document.querySelectorAll('html > chust-edge')) {
-    if (chrome.dom.openOrClosedShadowRoot(stale)?.getElementById('arc')) stale.remove()
+  for (const stale of document.querySelectorAll('html > chust-edge,html > chust-launcher')) {
+    if (chrome.dom.openOrClosedShadowRoot(stale)?.querySelector('#arc,#quick')) stale.remove()
   }
 
   function restore() {

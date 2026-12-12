@@ -1,3 +1,24 @@
+import './video-worker.mjs'
+
+import {installGmail} from './gmail-worker.mjs'
+installGmail()
+
+// Extension pages have no HTTP referrer. Identify Chust to its own YouTube embeds.
+const embedRule=1
+async function identifyPlayer(){
+ await chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds:[embedRule],
+  addRules:[{
+   id:embedRule,priority:1,
+   action:{type:'modifyHeaders',requestHeaders:[{
+    header:'Referer',operation:'set',value:'https://chust.'+chrome.runtime.id+'/'
+   }]},
+   condition:{initiatorDomains:[chrome.runtime.id],urlFilter:'|https://www.youtube.com/embed/',resourceTypes:['sub_frame']}
+  }]
+ })
+}
+identifyPlayer().catch(()=>{})
+
 async function toggle(tab){
  if(!tab?.id)return
  try{
@@ -29,14 +50,13 @@ async function handleCommand(name,tab){
 chrome.runtime.onMessage.addListener((msg,sender)=>{
  if(!sender.tab||sender.frameId!==0)return
  if(msg==='quickMenu')toggle(sender.tab)
- if(msg==='editSites')chrome.tabs.create({url:chrome.runtime.getURL('menu.html?start=edit')})
 })
 chrome.commands.onCommand.addListener(handleCommand)
 chrome.action.onClicked.addListener(toggle)
 
 // Tabs that were already open during installation can lack the content script.
-async function ensureEdgeInTab(tabId) {
- const present=await chrome.tabs.sendMessage(tabId,{ensureEdge:true},{frameId:0}).catch(()=>false)
+async function ensureLauncherInTab(tabId) {
+ const present=await chrome.tabs.sendMessage(tabId,{ensureLauncher:true},{frameId:0}).catch(()=>false)
  if(present)return
  try{
   const tab=await chrome.tabs.get(tabId)
@@ -46,28 +66,8 @@ async function ensureEdgeInTab(tabId) {
   // The tab may have closed or Chrome may restrict scripts on this page.
  }
 }
-chrome.tabs.onActivated.addListener(({tabId})=>ensureEdgeInTab(tabId))
+chrome.tabs.onActivated.addListener(({tabId})=>ensureLauncherInTab(tabId))
 chrome.runtime.onInstalled.addListener(async()=>{
  const tabs=await chrome.tabs.query({url:['http://*/*','https://*/*'],discarded:false})
- for(const tab of tabs)await ensureEdgeInTab(tab.id)
-})
-
-async function fetchInbox(account){
- const response=await fetch('https://mail.google.com/mail/u/'+account+'/feed/atom/',{
-  credentials:'include',
-  cache:'no-store',
-  redirect:'error',
-  signal:AbortSignal.timeout(10000)
- })
- if(!response.ok)return {}
- return {xml:await response.text()}
-}
-
-chrome.runtime.onMessage.addListener((message,sender,reply)=>{
- if(message?.type!=='gmailFeed'||sender.id!==chrome.runtime.id)return
- if(!sender.url||sender.url.split(/[?#]/)[0]!==chrome.runtime.getURL('menu.html'))return
- const account=message.account
- if(!Number.isInteger(account)||account<0||account>9)return
- fetchInbox(account).then(reply,()=>reply({}))
- return true
+ for(const tab of tabs)await ensureLauncherInTab(tab.id)
 })

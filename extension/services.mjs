@@ -1,38 +1,26 @@
-export async function readFeed(account) {
-  const response = await chrome.runtime.sendMessage({type:'gmailFeed', account})
-  if (!response?.xml) throw Error('Gmail 연결 필요')
-  const document = new DOMParser().parseFromString(response.xml, 'application/xml')
-  if (document.documentElement.localName !== 'feed') throw Error('잘못된 메일 응답')
-
-  return [...document.querySelectorAll('entry')].map(entry => {
-    const field = selector => entry.querySelector(selector)?.textContent.trim()
-    const date = new Date(field('issued') || field('modified'))
-    const href = entry.querySelector('link[href]')?.getAttribute('href') || ''
-    const id = href.match(/[?&]message_id=([a-f0-9]+)(?:&|$)/i)?.[1]
-    return [
-      field('author name') || field('author email') || '알 수 없음',
-      field('title') || '(제목 없음)',
-      Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(),
-      id
-    ]
-  })
-}
 
 export function youtubeResults(html) {
   const raw = html.match(/(?:\bytInitialData|window\[['"]ytInitialData['"]\])\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/i)
   if (!raw) throw Error('검색 결과를 읽을 수 없습니다.')
   const data = JSON.parse(raw[1])
   const videos = new Map()
+  const label = value => value?.content ?? value?.simpleText ?? value?.runs?.map(run => run.text).join('')
   function visit(item) {
     if (!item || typeof item !== 'object' || videos.size >= 24) return
     const video = item.videoRenderer
     const card = item.lockupViewModel
     if (video || card?.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO') {
       const id = video?.videoId ?? card?.contentId
-      const label = video?.title ?? card?.metadata?.lockupMetadataViewModel?.title
-      const title = label?.content ?? label?.simpleText ?? label?.runs?.map(run => run.text).join('')
+      const metadata = card?.metadata?.lockupMetadataViewModel
+      const title = label(video?.title ?? metadata?.title)
       if (/^[\w-]{11}$/.test(id ?? '') && title && !videos.has(id)) {
-        videos.set(id, {id, title})
+        const channel = label(video?.ownerText ?? video?.longBylineText) ??
+          label(metadata?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text)
+        const duration = label(video?.lengthText) ??
+          card?.contentImage?.thumbnailViewModel?.overlays?.flatMap(overlay =>
+            overlay.thumbnailOverlayBadgeViewModel?.thumbnailBadges ?? []).map(badge =>
+            badge.thumbnailBadgeViewModel?.text).find(text => /^[\d:]+$/.test(text))
+        videos.set(id, {id, title, channel, duration})
       }
       return
     }
@@ -60,6 +48,10 @@ export async function searchVideos(query, apiKey) {
   })
   if (!response.ok) throw Error('YouTube API 검색 실패')
   const data = await response.json()
-  return data.items.map(item => ({id:item.id.videoId, title:item.snippet.title}))
-    .filter(item => /^[\w-]{11}$/.test(item.id))
+  const decode = text => text.replace(/&(?:amp|lt|gt|quot|apos|#39|#x27);/gi, entity =>
+    ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",'#39':"'",'#x27':"'"})[entity.slice(1,-1).toLowerCase()])
+  return data.items.filter(item => /^[\w-]{11}$/.test(item.id?.videoId ?? '') && item.snippet?.title)
+    .slice(0,8).map(({id,snippet}) => ({
+      id:id.videoId, title:decode(snippet.title), channel:snippet.channelTitle
+    }))
 }

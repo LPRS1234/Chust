@@ -1,1 +1,20 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>Chust 메뉴</title><link rel="stylesheet" href="style.css"><body class="menu"><main hidden><header><strong>Chust</strong><button id="home">바로가기</button><button id="mail">Gmail</button><button id="tube">YouTube</button><button id="close" aria-label="닫기">×</button></header><section id="view"></section></main><script type="module" src="menu.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>Chust 메뉴</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="menu.css">
+<link rel="stylesheet" href="mail-menu.css">
+<link rel="stylesheet" href="video-menu.css">
+<body class="menu">
+<main hidden>
+  <header id="detail-bar" hidden>
+    <button id="home" aria-label="메뉴 홈으로">‹ 메뉴</button>
+    <strong id="detail-title"></strong>
+  </header>
+  <button id="close" aria-label="닫기">×</button>
+  <section id="view"></section>
+</main>
+<script type="module" src="menu.js"></script>
+</body>
+</html>

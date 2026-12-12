@@ -1,0 +1,10 @@
+#quick {
+  position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:3;
+  box-sizing:border-box;width:34px;height:34px;display:grid;place-items:center;
+  padding:0;margin:0;border:0;border-radius:4px;
+  background:transparent;box-shadow:none;cursor:pointer;pointer-events:auto;
+}
+#quick img {display:block;width:26px;height:26px;transition:scale 150ms ease-out}
+#quick:is(:hover,:focus-visible) img {scale:1.08}
+#quick:focus-visible {outline:2px solid #54aaff;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){#quick img {transition:none}#quick:is(:hover,:focus-visible) img {scale:none}}
